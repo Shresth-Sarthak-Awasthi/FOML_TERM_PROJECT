@@ -20,8 +20,8 @@ Update the status boxes and the decision log as work proceeds.
 | 3 | **Event detection (objective i)** | ✅ done |
 | 4 | Representation learning (objective ii-a) | ✅ done |
 | 5 | Clustering & event-type discovery (objective ii-b) | ✅ done |
-| 6 | Cluster validation | ⬜ todo |
-| 7 | Trend & driver analysis (objective iii) | ⬜ todo |
+| 6 | Cluster validation | ✅ done (folded into 5/7) |
+| 7 | Trend & driver analysis (objective iii) | ✅ done |
 | 8 | Write-up / report | ⬜ todo |
 
 Legend: ✅ done · 🔄 in progress · ⬜ todo
@@ -73,14 +73,21 @@ drift-corrected block-relative sin/cos. Validated (`figs/rep_projections`, `cnn_
   (66%) vs double-dip/sustained (34%, higher anomaly). Physical severity ~uniform across families;
   family mix stable over time. Rare subsets: 35 sharp high-RoCoF, ~5.5% anomalies. `events_clustered.parquet`.
 
-### Stage 6 — Cluster validation ⬜
-- Internal: silhouette, BIC/AIC, bootstrap cluster **stability**.
-- External (weak labels): **hour-of-day**, event **shape/periodicity** (900-s structure is real but phase drifts — use periodicity, not exact phase), known Grid-India events. Reconstruction-error anomalies.
+### Stage 6 — Cluster validation ✅ (folded into Stages 5 & 7)
+- Internal (silhouette, BIC, bootstrap stability) done in `cluster_select.py`; the continuum finding
+  is the result. External coherence (hour-of-day, drift-corrected block-relative, anomaly score) in
+  `figs/cluster_*.png`; family prevalence stability over time confirmed in Stage 7.
 
-### Stage 7 — Trend & driver analysis (objective iii) ⬜
-- Join event stats to `generation_hourly.parquet` (IST, hourly, overlap **2021-09 → 2023-08**).
-- Cluster prevalence/severity per quarter; random forests + **permutation importance** vs LDA/logistic baselines;
-  control for hour/month; report as **associations**, not causal. The observed multi-year rise in event rate is the headline signal to explain.
+### Stage 7 — Trend & driver analysis (objective iii) ✅  → `TRENDS.md`
+- **Headline overturns the premise:** event rate is flat then **steps ~3.4× on 2022-12-07**,
+  matching the **CERC DSM Regulations 2022** (eff. 2022-12-05) — NOT gradual solar growth. Step is
+  real (mid-IV, persists into masked V), confirmed by changepoint (t=22.6).
+- RF rate model (exposure-weighted, ISO-week-blocked, weather **anomalies** to break solar↔time
+  collinearity): **regime dominates** (imp 0.50), then daily+seasonal cycles; **solar/wind/demand
+  anomalies & inertia negligible** in and across regimes. Renewables do not drive the rate.
+- **Severity rose with depth**: post/pre exceedance ×3.9 (>0.15) → ×24 (>0.4) — disturbances got deeper.
+- Sharp events (n=30): midday, low-relative-solar signature (suggestive). Inertia unusable (↑ over time, ⊥ solar).
+- Clock drift-corrected for the join (phase std 242→7 s, verified).
 
 ### Stage 8 — Write-up ⬜
 - Methods, event catalogue, discovered types, trends vs renewables, limitations.
@@ -88,6 +95,11 @@ drift-corrected block-relative sin/cos. Validated (`figs/rep_projections`, `cnn_
 ---
 
 ## Decision log
+- **2026-11-15** **Objective (iii) reframed (regime-aware, user-approved):** the event-rate rise is a
+  **step at 2022-12-07 (DSM 2022 regulation)**, not gradual solar growth. Analysis treats the regulatory
+  step as the headline; solar/weather/inertia as secondary within-regime drivers (found negligible).
+  Severity via exceedance curves (not truncated median). Clock drift-corrected for the generation join.
+  Inertia columns unusable as mechanism (↑ over time, ⊥ solar; units undocumented).
 - **2026-11-15** Primary PMU timeline = **chained clock** (file I reference), `timestamp_nominal` kept — removes the constant inter-file offsets.
 - **2026-11-15** **Block-boundary exact-phase label dropped** — absolute phase needs an unknown constant (anchor failed). Use hour-of-day + shape/periodicity + known events instead.
 - **2026-11-15** Detection P fixed at 0.15 Hz (62σ), wlen=1200; the one tunable knob.
