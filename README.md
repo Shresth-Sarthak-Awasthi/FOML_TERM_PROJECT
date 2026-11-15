@@ -72,3 +72,8 @@ finding is an **association** (timing ±2 days, step shape, depth escalation, nu
 proof of causation; the exact DSM clause/band should be checked against the primary CERC text.
 A few proposal sub-methods were not run (hierarchical clustering/dendrograms, UMAP, LDA/logistic
 baseline, Grid-India report cross-check) — see `PLAN.md`.
+
+## AI-assistance disclosure
+The LaTeX report (`report.tex`) was drafted and typeset with the assistance of Claude
+(Anthropic's Claude Code). All analysis, results, and final content were reviewed and verified
+by the author.
