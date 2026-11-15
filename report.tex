@@ -1,0 +1,232 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{graphicx,booktabs,amsmath,siunitx,caption,float}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=NavyBlue]{hyperref}
+\graphicspath{{data/processed/figs/}}
+\captionsetup{font=small,labelfont=bf}
+\sisetup{detect-weight=true}
+\newcommand{\hz}{\,\si{\hertz}}
+\title{\textbf{Fingerprinting Disturbances in India's National Grid}\\[2pt]
+\large Unsupervised discovery of frequency-event types from 1-second PMU data,\\
+and what actually changed over 2020--2023}
+\author{Shresth Sarthak Awasthi \\ \texttt{AI26RESCH11001} \\ Indian Institute of Technology Hyderabad}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent All of India runs as one synchronous grid at \SI{50}{\hertz}, so the grid frequency is a
+live readout of the national supply--demand balance. Using 3.5 years of 1-second PMU frequency data
+from the North-Eastern Regional Load Despatch Centre, together with hourly all-India generation data,
+this project (i) detects and catalogues frequency disturbances without labels, (ii) asks whether they
+fall into discrete types, and (iii) measures how they changed as solar grew. Three findings stand out,
+two of them against expectation. First, after careful cleaning the five raw files prove to be the
+\emph{same} signal on mutually offset clocks, with a residual \SI{-30}{\second}/month common
+clock-rate drift that had to be removed before any time analysis. Second, frequency events do
+\emph{not} form crisp discrete types --- they are a continuum, with one robust morphological split
+(single-recovery vs.\ double/sustained excursions). Third, and most important, the disturbance rate
+did not rise gradually with solar capacity: it \emph{stepped up $\sim$3.4$\times$ on 2022-12-07},
+within two days of the CERC Deviation Settlement Mechanism (DSM) Regulations, 2022, and in a
+random-forest driver model the regulatory regime dominates while solar, wind, demand and inertia are
+negligible. Disturbances also became deeper (the severe tail grew up to 24$\times$). The grid became
+more disturbance-prone because of a regulatory change, not renewable growth.
+\end{abstract}
+
+\section{Objectives}
+The proposal set three objectives, which this report follows: (i) detect and catalogue
+frequency-disturbance windows from the 1-second PMU data and represent each with physical and learned
+features; (ii) discover event types without labels and validate them; (iii) measure how the prevalence
+and severity of events changed over time and with the generation mix, reporting associations rather
+than causation. Machine learning suits the problem because there are no labels, there are tens of
+thousands of events, and their shapes vary too much for hand-written rules.
+
+\section{Data and cleaning}
+\textbf{Primary.} ``PMU-Frequency Data at 1-second Interval'' (Mendeley, DOI 10.17632/bvwh9d6227.4):
+five CSVs from a single PMU at the \texttt{BALIP\_PG} substation (NERLDC). \textbf{Auxiliary.}
+``Electricity Demand, Solar and Wind Generation Data'' (DOI 10.17632/y58jknpgs8.2): all-India
+generation. All 34 files were SHA-256 verified.
+
+Inspection revealed the data is far messier than the metadata suggests, and several corrections were
+essential (Table~\ref{tab:clean}). Coverage actually ends \textbf{2023-08-20}, not July 2024. The
+five PMU files use four schemas, two crashed mid-row (leaving an unparseable final line), and their
+nominal timestamps are \emph{mutually offset by constant integer seconds}: shifting one file by its
+offset aligns the overlaps to microhertz, proving they are the same signal on different clocks. The
+files were chained onto one clock (seamless, no masking). A level-domain Fourier analysis of the
+\SI{15}{\minute} scheduling-block signal then showed the chained clock still carries a
+\textbf{common clock-rate drift of $\sim\SI{-30}{\second}$/month} vs.\ true IST --- invisible in the
+file overlaps because both files share it. This drift was removed (per-month block phase, interpolated)
+before the generation join; after correction the block phase is flat (std \SI{242}{\second}
+$\rightarrow$ \SI{7}{\second}). Both datasets are IST; the auxiliary data is 5-min / 10-sec / hourly,
+not uniformly hourly, and was resampled to hourly means. The cleaned PMU series is 84.1\,M contiguous
+1-second samples, 98.9\% usable (\texttt{quality}=0 and non-null).
+
+\begin{table}[H]\centering\small
+\caption{Data issues found and how they were handled.}\label{tab:clean}
+\begin{tabular}{@{}p{0.46\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Issue} & \textbf{Resolution} \\\midrule
+5 CSVs, 4 schemas, renamed value column, mid-row crashes & Per-file schema map; truncate to complete rows via a \texttt{head} pipe \\
+Files are the same signal on offset clocks & Chain constant offsets onto one clock (sign-verified to \si{\micro\hertz}) \\
+Residual $-30$\,s/month clock-rate drift vs.\ IST & Per-month block-phase correction before the generation join (verified flat) \\
+Auxiliary not hourly; inertia + fuel columns; night solar $<0$ & Cadence-aware resample to hourly means; floor solar at 0 \\
+Coverage ends 2023-08-20 (not Jul 2024) & Join window restricted to the real overlap 2021-09 -- 2023-08 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Event detection (objective i)}
+Events are local extrema of the deviation $f-50$ with \emph{local} prominence
+(\texttt{scipy.find\_peaks}, \texttt{wlen}=\SI{1200}{\second}, min separation \SI{120}{\second}),
+found on a lightly smoothed signal but with all features measured on the raw usable samples. The
+threshold $P=\SI{0.15}{\hertz}$ is $62\times$ the short-term noise floor (\SI{2.43}{\milli\hertz});
+it is data-justified rather than tuned to a target count. Cross-sign non-maximum suppression links a
+rebound to its parent event as an overshoot rather than double-counting it. This yields a catalogue
+of \textbf{19{,}352 events} (9{,}482 under-, 9{,}870 over-frequency; median $|\text{depth}|$
+\SI{0.165}{\hertz}), each with physical features (depth, RoCoF, time-to-extremum, recovery time,
+duration, area, overshoot) and a \SI{300}{\second} window. A key validation: the monthly event rate,
+normalised by usable time, shows \emph{no} step at the four file-stitch boundaries (permutation
+$z<1.1$), so the catalogue reflects real grid behaviour, not stitching artifacts. Thirty-five rare
+``sharp'' events exceed \SI{0.02}{\hertz\per\second}; Figure~\ref{fig:events} shows they are textbook
+V-shaped nadirs.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{spotcheck_highrocof.png}
+\caption{The 20 highest-RoCoF detected events (frequency vs.\ seconds around the extremum): sharp
+V-nadirs 0.2--0.7\hz\ deep, onset marked at $t=0$. Many cluster near midday.}\label{fig:events}
+\end{figure}
+
+\section{Representation learning (objective ii-a)}
+Each event is represented four complementary ways, to compare which gives the most stable, physical
+structure: (1) standardised \emph{physical} features; (2) \emph{PCA/KLT} of the waveform; (3)
+\emph{DFT}-magnitude features; (4) a self-supervised \emph{1-D CNN} --- a masked-reconstruction
+convolutional autoencoder (trained on an AMD GPU via ROCm PyTorch) pretrained on 181{,}748
+event-aligned windows with an ISO-week time-blocked split, whose reconstruction error serves as an
+anomaly score. For the waveform representations the windows are sign-flipped, linearly detrended (to
+remove the dominant post-event scheduling ramp) and normalised by the event-local excursion, so they
+encode event \emph{morphology} rather than sign, depth, or the following ramp. This normalisation was
+essential: diagnostics showed that without detrending the shape clusters merely tracked the block ramp.
+
+\section{Event-type discovery (objective ii-b)}
+Model selection across all four representations and $k=2\ldots12$ (silhouette, GMM BIC, bootstrap
+stability) gives an honest answer the proposal had anticipated: frequency events \textbf{do not form
+crisp discrete types}. Silhouette is weak everywhere and every finer partition ($k\ge3$) is unstable
+(bootstrap ARI $<0.5$). Two spurious structures were found and removed first --- physical clustering
+was re-deriving the binary \texttt{sign}$\times$\texttt{no\_recovery} cells, and the waveform clusters
+were splitting on the post-event ramp. The one robust result is a $k=2$ morphological split on the CNN
+representation (stability 0.82, Figure~\ref{fig:shapes}): a \emph{single recovering excursion}
+(66\%, clean monotonic recovery) vs.\ a \emph{double-dip / sustained excursion} (34\%, higher anomaly
+score, more non-recovery). The two families have nearly identical physical severity --- they differ
+in recovery morphology, not magnitude --- and their mix is stable across every quarter. Events are
+therefore better described by continuous physical axes (severity, sharpness, timescale, recovery,
+block-relative timing) plus the morphology family and anomaly score than by forced discrete types.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{cluster_meanshapes.png}
+\caption{The one robust split ($k=2$): mean shape-normalised waveform ($\pm1\sigma$) of each family.
+Left: single clean recovery (66\%). Right: double-dip / sustained excursion (34\%).}\label{fig:shapes}
+\end{figure}
+
+\section{What changed, and why (objective iii)}
+The proposal expected disturbances to rise gradually as solar grew. The data shows a different shape
+and a different cause (Figure~\ref{fig:trend}).
+
+\paragraph{The rate rise is a regulatory step, not solar.} The deseasonalised, exposure-normalised
+event rate is flat until a sharp \textbf{$\sim$3.4$\times$ step on 2022-12-07} (daily changepoint
+$t=22.6$; a step fits far better than a linear trend), sustained through 2023 across all seasons. That
+date is within two days of the CERC Deviation Settlement Mechanism (DSM) Regulations, 2022 (second
+amendment effective 2022-12-05)~\cite{cerc,mercom}, which tightened frequency-deviation incentives.
+The step falls mid-file (not at a stitch boundary) and persists into a later, quality-masked file, so
+it is a real grid-behaviour change, not an artifact. Gradual solar-capacity growth cannot produce a
+step.
+
+\paragraph{Renewables do not drive the rate.} A random-forest rate model (hourly counts, usable-time
+exposure offset, ISO-week-blocked importance) uses \emph{weather anomalies} --- each generation
+variable minus its hour-of-day $\times$ month mean --- to break the collinearity between solar's
+trend and calendar time. The regulatory regime dominates (permutation importance 0.50), followed by
+the daily and seasonal cycles; solar, wind and demand anomalies and inertia are negligible
+($\le 0.02$) both overall and \emph{within} each regime (Table~\ref{tab:imp},
+Figure~\ref{fig:trend} right). The inertia columns could not be used as a mechanism: they
+\emph{increase} over the period and are uncorrelated with solar share, opposite to the low-inertia
+premise, and their units are undocumented.
+
+\paragraph{Disturbances also got deeper.} The post/pre exceedance ratio grows with depth
+(Table~\ref{tab:exc}): the severe tail ($|\text{depth}|>\SI{0.4}{\hertz}$) rose $\sim$24$\times$
+against a base-rate rise of $\sim$3.9$\times$. After the step the grid became both more
+disturbance-prone and more severe.
+
+\paragraph{Rare sharp events have a midday signature.} The $\sim$30 sharp events in the overlap
+cluster at midday (83\% in 11:00--14:00 IST) at lower-than-typical solar (Wilcoxon $p<0.001$) and
+demand ($p=0.009$) for their hour and season --- a suggestive solar-variability signature for the
+\emph{rare} sharp events specifically, the one place renewables plausibly show. The sample is small,
+so this is reported as suggestive.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{trend_summary.png}
+\caption{Left: monthly event rate (events per usable-day); the dashed line marks the DSM 2022 step
+(2022-12-07). Right: the post/pre depth-exceedance ratio grows with the depth threshold, i.e.\
+disturbances got deeper, not merely more frequent.}\label{fig:trend}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{minipage}[t]{0.52\linewidth}\centering
+\caption{Rate-model permutation importance.}\label{tab:imp}
+\begin{tabular}{@{}lr r r@{}}
+\toprule
+feature & all & pre & post \\\midrule
+\textbf{regime (DSM step)} & \textbf{0.50} & --- & --- \\
+hour-of-day & 0.35 & 0.41 & 0.41 \\
+month / season & 0.31 & 0.19 & 0.15 \\
+solar anomaly & 0.008 & 0.021 & 0.011 \\
+demand / wind anomaly & $\le$0.006 & $\le$0.003 & $\le$0.011 \\
+inertia & $\sim$0 & $\le$0.009 & $\le$0.010 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.44\linewidth}\centering
+\caption{Depth exceedance (events/usable-day).}\label{tab:exc}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+$|\text{depth}|>$ & pre & post & ratio \\\midrule
+0.15\hz & 7.8 & 30.0 & 3.9 \\
+0.20\hz & 2.6 & 13.4 & 5.1 \\
+0.30\hz & 0.22 & 2.13 & 9.8 \\
+0.40\hz & 0.01 & 0.32 & \textbf{23.9} \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\section{Limitations}
+A single PMU sees system-wide events but cannot localise them or capture inter-area oscillations;
+some sharp events may be NE-local. Coverage ends 2023-08-20 (the latest dataset version), so the
+generation overlap is $\sim$2 years. The chained clock's absolute IST offset is known only to the
+hour, and the exact \SI{15}{\minute} block phase is recoverable only up to a constant. The DSM-step
+association rests on timing ($\pm2$ days), the step shape, the depth escalation and the null solar
+effect; it is strong but not proof of causation, and the exact DSM clause and frequency band should be
+checked against the primary CERC text before publication.
+
+\section{Conclusions}
+This project delivers the first public data-driven event catalogue for the Indian grid from this data,
+a detector and anomaly score for unusual events, and an honest characterisation of event structure.
+Its headline reverses the starting hypothesis: over 2020--2023 the grid did not become more disturbed
+because of solar. Disturbances rose and deepened \emph{abruptly at a regulatory boundary} (DSM 2022,
+December 2022), while renewable conditions matter only at the margins. The methodological lesson is
+equal to the scientific one: the result depended on removing a clock-rate drift, normalising for
+exposure, decorrelating solar from calendar time, and testing for a step before fitting drivers ---
+without which the same data would have read, falsely, as solar-driven.
+
+\begin{thebibliography}{9}
+\small
+\bibitem{bvwh} IIT Guwahati, POWERGRID and Grid-India (contributors), \emph{PMU-Frequency Data
+at 1-second Interval (December 2020 -- July 2024)}, Mendeley Data v4, DOI 10.17632/bvwh9d6227.4.
+\bibitem{y58} \emph{Electricity Demand, Solar and Wind Generation Data of India at 1-hour interval},
+Mendeley Data v2, DOI 10.17632/y58jknpgs8.2.
+\bibitem{cerc} Central Electricity Regulatory Commission, \emph{CERC (Deviation Settlement Mechanism
+and related matters) Regulations, 2022}, and amendments; and \emph{Indian Electricity Grid Code, 2023}.
+\url{https://www.cercind.gov.in/}
+\bibitem{mercom} Mercom India, \emph{Central Regulator Issues Measures to Reduce Grid Frequency
+Fluctuations}, 2023. \url{https://www.mercomindia.com/measures-reduce-grid-frequency-fluctuations}
+\end{thebibliography}
+\end{document}

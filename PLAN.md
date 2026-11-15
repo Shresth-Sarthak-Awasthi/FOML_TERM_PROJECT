@@ -22,7 +22,7 @@ Update the status boxes and the decision log as work proceeds.
 | 5 | Clustering & event-type discovery (objective ii-b) | ✅ done |
 | 6 | Cluster validation | ✅ done (folded into 5/7) |
 | 7 | Trend & driver analysis (objective iii) | ✅ done |
-| 8 | Write-up / report | ⬜ todo |
+| 8 | Write-up / report | ✅ done |
 
 Legend: ✅ done · 🔄 in progress · ⬜ todo
 
@@ -89,8 +89,9 @@ drift-corrected block-relative sin/cos. Validated (`figs/rep_projections`, `cnn_
 - Sharp events (n=30): midday, low-relative-solar signature (suggestive). Inertia unusable (↑ over time, ⊥ solar).
 - Clock drift-corrected for the join (phase std 242→7 s, verified).
 
-### Stage 8 — Write-up ⬜
-- Methods, event catalogue, discovered types, trends vs renewables, limitations.
+### Stage 8 — Write-up ✅  → `report.tex` / `report.pdf`
+- 6-page LaTeX report pulling together all stages with the key figures. Compile:
+  `pdflatex report.tex` (twice, for refs) — or `latexmk -pdf report.tex`.
 
 ---
 
