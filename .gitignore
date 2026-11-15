@@ -14,7 +14,8 @@ data/processed/*.pt
 
 # Personal proposal export (contains name/roll/email); project is described in PLAN.md
 *.pdf
-!report.pdf          # the compiled project report IS a tracked deliverable
+# but the compiled project report IS a tracked deliverable:
+!report.pdf
 
 # LaTeX build artifacts
 *.aux
