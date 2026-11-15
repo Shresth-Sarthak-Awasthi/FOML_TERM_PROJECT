@@ -1,0 +1,78 @@
+{
+  "primary_clock": "chained (nominal + chain_offset_s); unknown constant offset from IST",
+  "offsets_s": {
+    "I": 0,
+    "II": 172,
+    "III": 236,
+    "IV": 555,
+    "V": 753
+  },
+  "handoffs_chained": [
+    "2021-08-01 00:02:52",
+    "2022-01-19 00:03:56",
+    "2022-09-01 00:09:15",
+    "2023-01-01 00:12:33"
+  ],
+  "per_file": {
+    "I": {
+      "rows": 19353772,
+      "nan": 68540,
+      "nan_pct": 0.354,
+      "bad_quality": 71173,
+      "bad_quality_with_value": 2633,
+      "chain_offset_s": 0,
+      "coverage_chained": [
+        "2020-12-20 00:00:00",
+        "2021-08-01 00:02:51"
+      ]
+    },
+    "II": {
+      "rows": 14774464,
+      "nan": 470169,
+      "nan_pct": 3.182,
+      "bad_quality": 501712,
+      "bad_quality_with_value": 31543,
+      "chain_offset_s": 172,
+      "coverage_chained": [
+        "2021-08-01 00:02:52",
+        "2022-01-19 00:03:55"
+      ]
+    },
+    "III": {
+      "rows": 19440319,
+      "nan": 121254,
+      "nan_pct": 0.624,
+      "bad_quality": 121292,
+      "bad_quality_with_value": 38,
+      "chain_offset_s": 236,
+      "coverage_chained": [
+        "2022-01-19 00:03:56",
+        "2022-09-01 00:09:14"
+      ]
+    },
+    "IV": {
+      "rows": 10540998,
+      "nan": 2103,
+      "nan_pct": 0.02,
+      "bad_quality": 0,
+      "bad_quality_with_value": 0,
+      "chain_offset_s": 555,
+      "coverage_chained": [
+        "2022-09-01 00:09:15",
+        "2023-01-01 00:12:32"
+      ]
+    },
+    "V": {
+      "rows": 19999986,
+      "nan": 231442,
+      "nan_pct": 1.157,
+      "bad_quality": 231483,
+      "bad_quality_with_value": 41,
+      "chain_offset_s": 753,
+      "coverage_chained": [
+        "2023-01-01 00:12:33",
+        "2023-08-20 11:45:38"
+      ]
+    }
+  }
+}

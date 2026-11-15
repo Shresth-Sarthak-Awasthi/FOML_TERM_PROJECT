@@ -1,0 +1,101 @@
+# Project Plan & Tracker
+
+**Project:** Fingerprinting Disturbances in India's National Grid — unsupervised / self-supervised
+discovery of frequency-event types from 1-second PMU data, and how they changed as solar grew.
+Individual FOML term project (IIT Hyderabad). Proposal: the PDF in the project root.
+
+This is the living tracker. Companion docs: **`DATA_NOTES.md`** (raw-data diagnostics),
+**`data/processed/quality_report.md`** (cleaned-data QA), **`EVENTS.md`** (event-detection stage).
+Update the status boxes and the decision log as work proceeds.
+
+---
+
+## Status at a glance
+
+| Stage | What | Status |
+|------|------|--------|
+| 0 | Environment + data download | ✅ done |
+| 1 | Data inspection & diagnostics | ✅ done |
+| 2 | Cleaning → canonical datasets | ✅ done |
+| 3 | **Event detection (objective i)** | ✅ done |
+| 4 | Representation learning (objective ii-a) | ✅ done |
+| 5 | Clustering & event-type discovery (objective ii-b) | 🔄 in progress |
+| 6 | Cluster validation | ⬜ todo |
+| 7 | Trend & driver analysis (objective iii) | ⬜ todo |
+| 8 | Write-up / report | ⬜ todo |
+
+Legend: ✅ done · 🔄 in progress · ⬜ todo
+
+---
+
+## Environment
+- `.venv` (uv, Python 3.12). GPU: AMD/ROCm — `torch 2.14.1+rocm7.2`, `torchvision 0.29.1`.
+- Also installed: pandas, pyarrow, openpyxl, scipy, matplotlib.
+- Scripts live in `scripts/`; cleaned data + outputs in `data/processed/`.
+
+---
+
+## Stage detail
+
+### Stage 0 — Environment + data ✅
+- uv venv + ROCm PyTorch; two Mendeley datasets downloaded & SHA-256 verified (`data/download.sh`, `data/manifest.tsv`).
+
+### Stage 1 — Inspection & diagnostics ✅  → `DATA_NOTES.md`
+- Found: 5 PMU CSVs / 4 schemas / mid-row crashes; coverage really ends **2023-08-20** (not Jul 2024);
+  the 5 files are the **same signal on mutually offset clocks**; both datasets **IST**; auxiliary is
+  5-min/10-sec/hourly (not hourly) with fuel-mix + inertia columns.
+
+### Stage 2 — Cleaning → canonical datasets ✅  → `data/processed/quality_report.md`
+- `pmu_frequency_1s.parquet` (84.1M rows, 1-s) on a **chained clock** (`timestamp`; `timestamp_nominal`
+  kept). Usable mask = `quality==0 & freq_hz.notna()` (98.9%). 0 gaps, no frozen runs, extremes real.
+- `generation_hourly.parquet` (33,432 h, IST, 0 missing): demand/wind/solar + fuel-mix + inertia (2021-09→2023-12).
+- Builders: `scripts/build_pmu.py`, `build_generation.py`, `make_quality_report.py`, `qa_pmu.py`.
+
+### Stage 3 — Event detection (objective i) ✅  → `EVENTS.md`
+- `events.parquet` (19,352 events + physical features) + `event_windows.npz` (N×300 deviation windows).
+- Detector: local-prominence extrema of (f−50), **P=0.15 Hz = 62σ**, `find_peaks` wlen=1200, NMS 60 s,
+  local pre-event baseline, raw-sample features. Scripts: `detect_events.py`, `scan_prominence.py`, `validate_events.py`.
+- Validated: handoff-step check passes (no stitch artefact); real seasonal + multi-year-rising rate; 35 sharp high-RoCoF events.
+
+### Stage 4 — Representation learning (objective ii-a) ✅  → `REPRESENTATIONS.md`
+Four complementary representations in `data/processed/representations.npz` (+ `cnn_encoder.pt`):
+`feat_physical` (13), `feat_pca` (7, 99% energy), `feat_dft` (40, detrend+Hann), `feat_cnn` (16,
+self-supervised masked-recon AE pretrained on 181k P=0.05 windows, ISO-week split) + anomaly score.
+Waveforms shape-normalized (shape ⟂ sign/depth); no time-confounded features; block timing only as
+drift-corrected block-relative sin/cos. Validated (`figs/rep_projections`, `cnn_reconstructions`).
+
+### Stage 5 — Clustering & discovery (objective ii-b) ⬜
+- k-means (mini-batch), GMM-EM (soft memberships, BIC/AIC for k), DBSCAN (rare events → noise), hierarchical (dendrograms).
+- Visualize with t-SNE / UMAP (treat apparent structure with caution).
+- Pick the representation giving the most stable, physically meaningful clusters.
+
+### Stage 6 — Cluster validation ⬜
+- Internal: silhouette, BIC/AIC, bootstrap cluster **stability**.
+- External (weak labels): **hour-of-day**, event **shape/periodicity** (900-s structure is real but phase drifts — use periodicity, not exact phase), known Grid-India events. Reconstruction-error anomalies.
+
+### Stage 7 — Trend & driver analysis (objective iii) ⬜
+- Join event stats to `generation_hourly.parquet` (IST, hourly, overlap **2021-09 → 2023-08**).
+- Cluster prevalence/severity per quarter; random forests + **permutation importance** vs LDA/logistic baselines;
+  control for hour/month; report as **associations**, not causal. The observed multi-year rise in event rate is the headline signal to explain.
+
+### Stage 8 — Write-up ⬜
+- Methods, event catalogue, discovered types, trends vs renewables, limitations.
+
+---
+
+## Decision log
+- **2026-11-15** Primary PMU timeline = **chained clock** (file I reference), `timestamp_nominal` kept — removes the constant inter-file offsets.
+- **2026-11-15** **Block-boundary exact-phase label dropped** — absolute phase needs an unknown constant (anchor failed). Use hour-of-day + shape/periodicity + known events instead.
+- **2026-11-15** Detection P fixed at 0.15 Hz (62σ), wlen=1200; the one tunable knob.
+- **2026-11-15** **Chained clock has a residual ~−30 s/month drift vs IST** (`block_phase_months.py`: same slope at 900/1800/3600 s → common PMU clock-rate drift, ~−1 s/day). → objective-(iii) generation join must use **drift-corrected** time (per-month phase in `block_phase_by_month.json`); block-**relative** position is now a usable feature. Within-event features & detection are unaffected (drift ≪ event timescales).
+- **2026-11-15** **Representation stage (Stage 4) design (advisor-reviewed):** (a) time-confounded fields (`mod900_s` raw, `inter_event_s`, `source`, `epoch_s`) are **metadata only**, never clustering features; block timing enters only as drift-corrected block-relative sin/cos. (b) Waveform inputs for PCA/DFT/CNN are **shape-normalized** (flip over→under, subtract in-window pre-median [−60..−11 s], divide by |extremum−premedian|); sign/depth/RoCoF live only in the physical set. (c) DFT = detrend+Hann before rFFT. (d) CNN pretrained on P=0.05 (~183k) aligned windows, time-block (ISO-week) split. (e) heavy-tailed physical features log1p/quantile-transformed; `recovery_time` censored (flag, no 300-impute).
+
+## Known limitations (carry into write-up)
+- Coverage 2020-12 → 2023-08 (v4 is latest); objective-(iii) overlap with generation is ~2 years (2021-09 → 2023-08).
+- Single PMU (NERLDC): system-wide events only; no localisation / inter-area oscillations; sharp high-RoCoF events may be NE-local.
+- Chained clock: unknown constant IST offset (≤753 s); hourly joins robust, sub-minute timing not.
+- Inertia + fuel-mix covariates exist only 2021-09 → 2023-12.
+
+## Open questions / backlog
+- Block-phase **drift model** (phase ~linear-ish in time) could partially revive exact-phase labels — optional, uncertain payoff.
+- Absolute-clock anchor via generation imbalance failed (imbalance proxy ≈ uncorrelated with Δf) — revisit only if a better driver signal appears.
