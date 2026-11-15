@@ -14,12 +14,12 @@ reps["phys+cnn"]=np.hstack([reps["physical"], reps["cnn"]])
 reps["phys+pca"]=np.hstack([reps["physical"], reps["pca"]])
 N=len(r["feat_physical"]); KS=range(2,13)
 
-def stability(X,k,B=8,frac=0.8):
-    base=KMeans(k,n_init=5,random_state=0).fit_predict(X)
+def stability(X,k,B=8,frac=0.8):   # same algorithm (MiniBatchKMeans) for base and bootstrap
+    base=MiniBatchKMeans(k,n_init=3,random_state=0).fit_predict(X)
     aris=[]
     for b in range(B):
         idx=rng.choice(N,int(frac*N),replace=False)
-        lab=MiniBatchKMeans(k,n_init=3,random_state=b).fit_predict(X[idx])
+        lab=MiniBatchKMeans(k,n_init=3,random_state=b+1).fit_predict(X[idx])
         aris.append(adjusted_rand_score(base[idx],lab))
     return np.mean(aris)
 

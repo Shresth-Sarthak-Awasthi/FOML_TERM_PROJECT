@@ -7,9 +7,11 @@ Output: `data/processed/representations.npz` (+ `cnn_encoder.pt`, `block_phase_b
 `figs/{pca_explained,rep_projections,cnn_reconstructions}.png`).
 
 ## Shared design (advisor-reviewed)
-- **Shape-normalized waveforms** for PCA/DFT/CNN: flip over→under (×−1), subtract in-window
-  pre-median (−60..−11 s), divide by the **max in-window excursion** (robust; dividing by the t=0
-  value alone exploded ramp-shaped events). → these reps encode **shape**, not sign/depth.
+- **Shape-normalized waveforms** for PCA/DFT/CNN: flip over→under (×−1), **detrend (linear)** to
+  remove the ~linear post-event block ramp, then divide by the **event-local** max excursion
+  (t=−10..+60 s) and clip to ±5 → these reps encode **event morphology**, not sign, depth, or the
+  following block ramp. (This recipe was finalized in Stage 5 after clustering diagnostics showed a
+  plain max-excursion normalization let the post-event ramp dominate the shape; see `CLUSTERING.md`.)
 - **No time-confounded features** in any clustering input: `mod900_s` (raw), `inter_event_s`,
   `source`, `epoch_s`, `timestamp` are metadata only. Block timing enters **only** as a
   **drift-corrected block-relative** position (`mod900 − month's 900-s phase`, sin/cos), because the
@@ -18,8 +20,8 @@ Output: `data/processed/representations.npz` (+ `cnn_encoder.pt`, `block_phase_b
 ## The four representations (`representations.npz`, all N=19,352)
 | key | dim | content |
 |-----|-----|---------|
-| `feat_physical` | 13 | sign, log|depth|, log prominence, log RoCoF, log time-to-ext, log duration, signed-log area, log|overshoot|, censored recovery-time (+`no_recovery` flag), quality-frac, block-relative sin/cos. Heavy-tails log1p'd; standardized. |
-| `feat_pca` | 7 | PCA/KLT of normalized windows, 99% energy (PC1 alone 93% — shapes are low-dim). |
+| `feat_physical` | 11 | log|depth|, log prominence, log RoCoF, log time-to-ext, log duration, signed-log area, log|overshoot|, censored recovery-time (+`no_recovery` flag), block-relative sin/cos. Heavy-tails log1p'd; standardized. (No `sign`/`quality_frac` — see Stage 5.) |
+| `feat_pca` | 29 | PCA/KLT of detrended normalized windows, 99% energy. |
 | `feat_dft` | 40 | rFFT magnitude of **detrended + Hann-tapered** normalized windows (low-freq bins, log1p, standardized). |
 | `feat_cnn` | 16 | self-supervised 1-D conv **masked-reconstruction autoencoder** (ROCm GPU), pretrained on 181,748 P=0.05 event-aligned windows, **ISO-week time-block** split; embeds the events. |
 Plus `cnn_recon_error` / `cnn_recon_pctile` (anomaly score), `windows_norm`, `epoch_s`, `sign`.

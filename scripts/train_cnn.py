@@ -3,15 +3,16 @@ pretrained on 181k P=0.05 event-aligned windows (same shape-normalization), ISO-
 train/val split (60-s NMS overlaps would leak a random split). Embeds the 19,352 P=0.15 events;
 reconstruction-error percentile = anomaly score. Adds feat_cnn/recon to representations.npz."""
 import numpy as np, pandas as pd, torch, torch.nn as nn, torch.nn.functional as F
+from scipy.signal import detrend
 SEED=0; torch.manual_seed(SEED); np.random.seed(SEED)
 dev=torch.device("cuda" if torch.cuda.is_available() else "cpu"); print("device:", dev)
 
 def shape_norm(W, sign):
     w=pd.DataFrame(W).interpolate(axis=1, limit_direction="both").to_numpy().copy()
     over=(np.asarray(sign)=="over"); w[over]=-w[over]
-    w=w-np.median(w[:,0:50],axis=1,keepdims=True)
-    amp=np.max(np.abs(w),axis=1,keepdims=True)              # largest in-window excursion (robust)
-    return (w/np.maximum(amp,1e-3)).astype("float32")
+    w=detrend(w,axis=1,type="linear")                       # remove ~linear post-event block ramp
+    amp=np.max(np.abs(w[:,50:121]),axis=1,keepdims=True)    # event-LOCAL scale t=-10..+60s
+    return np.clip(w/np.maximum(amp,1e-3),-5,5).astype("float32")
 
 pt=np.load("data/processed/pretrain_windows.npz")
 Xp=shape_norm(pt["windows"], pt["sign"]); ep=pt["epoch_s"]

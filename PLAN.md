@@ -19,7 +19,7 @@ Update the status boxes and the decision log as work proceeds.
 | 2 | Cleaning → canonical datasets | ✅ done |
 | 3 | **Event detection (objective i)** | ✅ done |
 | 4 | Representation learning (objective ii-a) | ✅ done |
-| 5 | Clustering & event-type discovery (objective ii-b) | 🔄 in progress |
+| 5 | Clustering & event-type discovery (objective ii-b) | ✅ done |
 | 6 | Cluster validation | ⬜ todo |
 | 7 | Trend & driver analysis (objective iii) | ⬜ todo |
 | 8 | Write-up / report | ⬜ todo |
@@ -64,10 +64,14 @@ self-supervised masked-recon AE pretrained on 181k P=0.05 windows, ISO-week spli
 Waveforms shape-normalized (shape ⟂ sign/depth); no time-confounded features; block timing only as
 drift-corrected block-relative sin/cos. Validated (`figs/rep_projections`, `cnn_reconstructions`).
 
-### Stage 5 — Clustering & discovery (objective ii-b) ⬜
-- k-means (mini-batch), GMM-EM (soft memberships, BIC/AIC for k), DBSCAN (rare events → noise), hierarchical (dendrograms).
-- Visualize with t-SNE / UMAP (treat apparent structure with caution).
-- Pick the representation giving the most stable, physically meaningful clusters.
+### Stage 5 — Clustering & discovery (objective ii-b) ✅  → `CLUSTERING.md`
+- **Headline: events are a CONTINUUM, not crisp types** — silhouette weak across all reps/k, finer
+  clusters (k≥3) unstable (bootstrap ARI <0.5). Honest result (proposal cautioned about this).
+- Fixed two artifacts first: physical clustering reproduced `sign×no_recovery` (dropped sign/quality_frac);
+  waveform clusters split on the post-event block ramp (windows now detrended + event-local normalized).
+- **One robust result: k=2 morphological split** (CNN rep, stability 0.82): single recovering excursion
+  (66%) vs double-dip/sustained (34%, higher anomaly). Physical severity ~uniform across families;
+  family mix stable over time. Rare subsets: 35 sharp high-RoCoF, ~5.5% anomalies. `events_clustered.parquet`.
 
 ### Stage 6 — Cluster validation ⬜
 - Internal: silhouette, BIC/AIC, bootstrap cluster **stability**.
@@ -88,6 +92,7 @@ drift-corrected block-relative sin/cos. Validated (`figs/rep_projections`, `cnn_
 - **2026-11-15** **Block-boundary exact-phase label dropped** — absolute phase needs an unknown constant (anchor failed). Use hour-of-day + shape/periodicity + known events instead.
 - **2026-11-15** Detection P fixed at 0.15 Hz (62σ), wlen=1200; the one tunable knob.
 - **2026-11-15** **Chained clock has a residual ~−30 s/month drift vs IST** (`block_phase_months.py`: same slope at 900/1800/3600 s → common PMU clock-rate drift, ~−1 s/day). → objective-(iii) generation join must use **drift-corrected** time (per-month phase in `block_phase_by_month.json`); block-**relative** position is now a usable feature. Within-event features & detection are unaffected (drift ≪ event timescales).
+- **2026-11-15** **Clustering (Stage 5):** event structure is a **continuum** — no robust fine typology (silhouette weak, finer clusters unstable). Report the one robust k=2 morphological split + continuous physical axes + rare subsets; do NOT force k≥3 (over-reading). Clustering inputs exclude `sign` (stratify/cross-tab) and `quality_frac` (nuisance/time-confounded); waveforms detrended + event-local-normalized so morphology (not post-event ramp) drives shape reps. For objective (iii): track rate/severity/rare-rate + stable family share, with GMM soft memberships across k.
 - **2026-11-15** **Representation stage (Stage 4) design (advisor-reviewed):** (a) time-confounded fields (`mod900_s` raw, `inter_event_s`, `source`, `epoch_s`) are **metadata only**, never clustering features; block timing enters only as drift-corrected block-relative sin/cos. (b) Waveform inputs for PCA/DFT/CNN are **shape-normalized** (flip over→under, subtract in-window pre-median [−60..−11 s], divide by |extremum−premedian|); sign/depth/RoCoF live only in the physical set. (c) DFT = detrend+Hann before rFFT. (d) CNN pretrained on P=0.05 (~183k) aligned windows, time-block (ISO-week) split. (e) heavy-tailed physical features log1p/quantile-transformed; `recovery_time` censored (flag, no 300-impute).
 
 ## Known limitations (carry into write-up)

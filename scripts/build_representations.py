@@ -19,10 +19,9 @@ bp=json.load(open("data/processed/block_phase_by_month.json"))
 def shape_norm(W, sign):
     w=pd.DataFrame(W).interpolate(axis=1, limit_direction="both").to_numpy().copy()
     over=(np.asarray(sign)=="over"); w[over]=-w[over]
-    premed=np.median(w[:,0:50], axis=1, keepdims=True)      # -60..-11s
-    w=w-premed
-    amp=np.max(np.abs(w), axis=1, keepdims=True)            # largest in-window excursion (robust)
-    return w/np.maximum(amp,1e-3)
+    w=detrend(w, axis=1, type="linear")                    # remove the ~linear post-event block ramp
+    amp=np.max(np.abs(w[:,50:121]), axis=1, keepdims=True)  # event-LOCAL scale t=-10..+60s
+    return np.clip(w/np.maximum(amp,1e-3), -5, 5)           # -> isolates EVENT morphology
 Wn=shape_norm(W, ev["sign"].to_numpy())
 print("normalized windows:", Wn.shape, " mean extremum (should be ~-1):", round(Wn[:,60].mean(),3))
 
@@ -47,8 +46,9 @@ rel=(ev["mod900_s"].to_numpy()-ph900)%900                      # drift-corrected
 rec=ev["recovery_time_s"].to_numpy(dtype="float64")
 rec_med=np.nanmedian(rec[ev["no_recovery"].to_numpy()==False])
 rec_log=np.where(ev["no_recovery"].to_numpy(), np.log1p(rec_med), np.log1p(np.nan_to_num(rec, nan=rec_med)))
+# physical clustering features: NO sign (stratify instead) and NO quality_frac (data-quality
+# nuisance + time-confounded). no_recovery kept (physical) but continuous features carry the geometry.
 feat=pd.DataFrame({
-  "sign": np.where(ev["sign"]=="over",1.0,-1.0),
   "log_abs_depth": np.log1p(ev["abs_depth_hz"]),
   "log_prominence": np.log1p(ev["prominence_hz"]),
   "log_max_rocof": np.log1p(ev["max_rocof_hz_s"].fillna(0.0)),
@@ -57,7 +57,6 @@ feat=pd.DataFrame({
   "slog_area": slog1p(ev["area_hz_s"]),
   "log_abs_overshoot": np.log1p(ev["overshoot_hz"].abs()),
   "rec_time_log": rec_log, "no_recovery": ev["no_recovery"].astype(float),
-  "quality_frac": ev["quality_frac"],
   "blockrel_sin": np.sin(2*np.pi*rel/900), "blockrel_cos": np.cos(2*np.pi*rel/900),
 })
 pnames=list(feat.columns)
