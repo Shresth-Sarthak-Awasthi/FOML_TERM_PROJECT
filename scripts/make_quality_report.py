@@ -11,7 +11,7 @@ L=[]; w=L.append
 
 w("# Canonical Data — Quality Report\n")
 w("Built by `scripts/build_pmu.py` + `scripts/build_generation.py`; QA by `scripts/qa_pmu.py`. "
-  "Source diagnostics in `../../DATA_NOTES.md`.\n")
+  "Source diagnostics in `../../NOTES.md`.\n")
 
 w("## PMU frequency — `pmu_frequency_1s.parquet`\n")
 w(f"- **{tot:,} rows**, 1-second, chained-clock span **2020-12-20 00:00:00 → 2023-08-20 11:45:38**.")

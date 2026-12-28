@@ -1,4 +1,4 @@
-"""Advisor checks before choosing rep/k:
+"""Checks before choosing rep/k:
 (1) does physical k=6 just reproduce sign x no_recovery / depth bins?
 (2) is the waveform k=2 split just event-dominated vs ramp-dominated (normalization artifact)?"""
 import numpy as np, pandas as pd

@@ -1,4 +1,4 @@
-"""Stage 4a: physical, PCA, DFT representations of the 19,352 events (advisor items 1,2,3,5).
+"""Stage 4a: physical, PCA, DFT representations of the 19,352 events.
 - waveform inputs SHAPE-NORMALIZED (flip over->under, subtract in-window pre-median [-60..-11s],
   divide by |extremum-premedian|) so PCA/DFT/CNN don't just re-encode sign/depth.
 - time-confounded fields are metadata only; block timing enters as DRIFT-CORRECTED block-relative sin/cos.

@@ -1,4 +1,4 @@
-"""CNN pretraining corpus (advisor item 4): event-ALIGNED windows at the loose P=0.05 (~183k),
+"""CNN pretraining corpus: event-ALIGNED windows at the loose P=0.05 (~183k),
 same wlen/distance as detection. Stores raw deviation windows + sign + epoch; normalization is
 applied identically at train time. Random windows are NOT used (98% quiet -> events would be OOD)."""
 import numpy as np, pandas as pd

@@ -6,16 +6,19 @@ __pycache__/
 # Large raw data — re-downloadable (see data/download.sh + data/manifest.tsv)
 data/pmu_frequency/
 data/demand_solar_wind/
+data/*.zip
 
 # Large derived artifacts — reproducible from scripts/
 data/processed/*.parquet
 data/processed/*.npz
 data/processed/*.pt
 
-# Personal proposal export (contains name/roll/email); project is described in PLAN.md
+# Personal proposal export (contains name/roll/email)
 *.pdf
 # but the compiled project report IS a tracked deliverable:
 !report.pdf
+# ... and so are the vector figures report.tex needs to compile:
+!figures/*.pdf
 
 # LaTeX build artifacts
 *.aux

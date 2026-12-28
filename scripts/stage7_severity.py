@@ -1,4 +1,4 @@
-"""Stage 7 severity + sharp events (advisor items 4,5).
+"""Stage 7 severity + sharp events.
 - Severity via EXCEEDANCE rates per usable-day at |depth|>0.15/0.2/0.3/0.4 and RoCoF tails
   (>0.01/0.02), by regime (median depth is truncated by the 0.15 detection cut, so not used).
   'Getting deeper' = deep-tail rate rises faster than the base rate across the step.

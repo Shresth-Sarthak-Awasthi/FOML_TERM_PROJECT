@@ -1,4 +1,4 @@
-"""Gating diagnostic (advisor): is the event-rate rise a STEP (operational/regulatory) or GRADUAL
+"""Gating diagnostic: is the event-rate rise a STEP (operational/regulatory) or GRADUAL
 (tracks solar)? Exposure-normalize (events per usable-day), deseasonalize (month-of-year), then
 compare a linear-trend vs single-step fit and locate the changepoint. Flag alignment with source
 handoffs (file IV has no quality mask) and report summer-vs-winter separately."""

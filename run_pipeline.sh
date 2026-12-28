@@ -35,6 +35,7 @@ run cluster_fit.py                 # final k=2 fit + characterization
 
 echo; echo "########## Stage 7 — trends & drivers (objective iii) ##########"
 run changepoint_rate.py            # step-vs-gradual gating test
+run changepoint_daily.py           # dates the break + check against CERC figures
 run join_generation.py             # drift-correct clock, join events<->generation
 run stage7_rate.py                 # RF rate model + permutation importance
 run stage7_severity.py             # exceedance curves + sharp-event test

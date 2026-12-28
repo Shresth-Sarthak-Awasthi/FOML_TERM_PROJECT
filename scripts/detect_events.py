@@ -1,5 +1,5 @@
 """Event detection (objective i): reduce the 84M-sample series to an event catalogue.
-Design (per advisor review):
+Design:
 - extrema of (f-50) with LOCAL prominence (find_peaks wlen) on a 5-s-median-smoothed signal, used
   ONLY to locate events; all features computed from RAW usable samples.
 - baseline = local pre-event median (-300..-60 s); recovery measured relative to it; no_recovery flag.

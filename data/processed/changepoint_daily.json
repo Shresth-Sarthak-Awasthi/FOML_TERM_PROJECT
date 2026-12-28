@@ -1,0 +1,50 @@
+{
+  "log1p_event_rate": {
+    "sep22_feb23": {
+      "first_day_after_break": "2022-12-04",
+      "ci95": [
+        "2022-12-02",
+        "2022-12-09"
+      ],
+      "step": 1.01
+    },
+    "full_span": {
+      "first_day_after_break": "2022-12-11",
+      "ci95": [
+        "2022-12-02",
+        "2022-12-21"
+      ],
+      "step": 1.08
+    }
+  },
+  "time_in_band_pct": {
+    "sep22_feb23": {
+      "first_day_after_break": "2022-12-04",
+      "ci95": [
+        "2022-12-01",
+        "2022-12-06"
+      ],
+      "step": -19.05
+    },
+    "full_span": {
+      "first_day_after_break": "2022-12-04",
+      "ci95": [
+        "2022-02-17",
+        "2023-07-01"
+      ],
+      "step": -4.89
+    }
+  },
+  "harmonic_season_scan (rejected, see header)": "2022-11-03",
+  "cerc_check": {
+    "days": 16,
+    "corr": 0.996,
+    "mean_abs_diff_pct_points": 0.32
+  },
+  "mean_time_in_band_pct": {
+    "2022-11-01..12-04": 76.4,
+    "2022-12-05..12-26": 54.0,
+    "2022-12-27..2023-02-05": 59.6,
+    "2021-12-05..12-26": 73.0
+  }
+}

@@ -1,6 +1,6 @@
 # Canonical Data — Quality Report
 
-Built by `scripts/build_pmu.py` + `scripts/build_generation.py`; QA by `scripts/qa_pmu.py`. Source diagnostics in `../../DATA_NOTES.md`.
+Built by `scripts/build_pmu.py` + `scripts/build_generation.py`; QA by `scripts/qa_pmu.py`. Source diagnostics in `../../NOTES.md`.
 
 ## PMU frequency — `pmu_frequency_1s.parquet`
 

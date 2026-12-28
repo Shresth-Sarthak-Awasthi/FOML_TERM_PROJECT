@@ -1,4 +1,4 @@
-"""Validate the event catalogue (advisor item 2): monthly event RATE normalised by usable time,
+"""Validate the event catalogue: monthly event RATE normalised by usable time,
 with handoff-step check; high-RoCoF subset; periodicity fold; distributions; spot-check montages."""
 import numpy as np, pandas as pd, json
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
